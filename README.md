@@ -22,7 +22,7 @@
 - **Base de datos**: Se usan mocks en memoria, no MongoDB real
 - **Storage**: No hay integración real con S3, solo simulación
 - **Autenticación**: JWT mockeado, sin validación real de tokens
-- **Multi-tenancy**: Campo `customerId` presente pero sin enforcement
+- **Get en documents**: Implementación con lógica, tests y mensajes de error mockeados.
 
 ## ¿Qué quedó stub?
 
@@ -30,7 +30,7 @@
 - **Auditoría**: Logs registrados pero sin persistencia real
 - **Retención**: Políticas definidas pero sin jobs automáticos
 - **Storage binario**: Sin descarga real de archivos desde S3
-- **Búsqueda**: Filtros básicos, sin motor de búsqueda avanzada
+- **Búsqueda**: Filtros esqueleto
 
 ---
 

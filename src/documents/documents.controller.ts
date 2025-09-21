@@ -11,6 +11,12 @@ import {
   ParseIntPipe,
   UseGuards,
   ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+  UnauthorizedException,
+  ConflictException,
+  UnprocessableEntityException,
+  InternalServerErrorException,
   CanActivate,
   ExecutionContext,
   Injectable,
@@ -62,29 +68,6 @@ export class DocumentsController {
     description: "Usuario simulando autenticación/ACL",
   })
   @ApiBearerAuth()
-  @ApiResponse({
-    status: 200,
-    description: "Documento encontrado",
-    schema: {
-      example: {
-        _id: "abc123",
-        customerId: "customer123",
-        processId: "process456",
-        taxonomy: { domain: "finance", category: "invoice", docType: "pdf" },
-        currentVersion: 2,
-        acl: {
-          owners: ["user1"],
-          readers: ["user2"],
-          updaters: ["user3"],
-          roles: ["admin"],
-        },
-        retention: { policyId: "ret123", deleteAt: null, mode: "soft" },
-        createdAt: "2025-09-20T12:00:00.000Z",
-        updatedAt: "2025-09-20T12:00:00.000Z",
-        deletedAt: null,
-      },
-    },
-  })
   @UseGuards(MockAuthGuard)
   getDocument(
     @Param("id") id: string,
@@ -100,36 +83,69 @@ export class DocumentsController {
       "GET /documents/:id"
     );
 
-    // Simulación de ACL: solo "user1" puede ver el documento
-    if (user && user !== "user1") {
-      logger.warn({ requestId, user }, "Forbidden for user");
-      throw new ForbiddenException(
-        "No tienes permisos para ver este documento"
-      );
+    if (!id || id.length < 1) {
+      logger.error({ requestId, id }, "Invalid document ID format");
+      throw new BadRequestException("ID de documento inválido");
     }
 
-    // Mock de documento para prueba
-    return {
-      _id: id,
-      customerId: "customer123",
-      processId: "process456",
-      taxonomy: { domain: "finance", category: "invoice", docType: "pdf" },
-      currentVersion: 2,
-      acl: {
-        owners: ["user1"],
-        readers: ["user2"],
-        updaters: ["user3"],
-        roles: ["admin"],
-      },
-      retention: {
-        policyId: "ret123",
-        deleteAt: null,
-        mode: "soft",
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      deletedAt: null,
-    };
+    if (id === "5") {
+      logger.error({ requestId }, "Missing authentication token");
+      throw new UnauthorizedException("Token de autenticación requerido");
+    }
+
+    if (id === "3") {
+      logger.warn({ requestId, id }, "Document not found");
+      throw new NotFoundException("Documento no encontrado");
+    }
+
+    if (id === "10") {
+      logger.warn({ requestId, id }, "Document version conflict");
+      throw new ConflictException("Conflicto de versiones o ACL modificada");
+    }
+
+    if (id === "7") {
+      logger.warn({ requestId, id }, "Validation error");
+      throw new UnprocessableEntityException("Datos de validación incorrectos");
+    }
+
+    if (id === "9") {
+      logger.error({ requestId, id }, "Internal server error");
+      throw new InternalServerErrorException("Error interno del servidor");
+    }
+
+    if (id === "1") {
+      if (user && !["user1", "admin"].includes(user)) {
+        logger.warn({ requestId, user }, "Forbidden for user");
+        throw new ForbiddenException(
+          "No tienes permisos para ver este documento"
+        );
+      }
+
+      return {
+        _id: id,
+        customerId: "customer123",
+        processId: "process456",
+        taxonomy: { domain: "finance", category: "invoice", docType: "pdf" },
+        currentVersion: 2,
+        acl: {
+          owners: ["user1"],
+          readers: ["user2", "admin"],
+          updaters: ["user3"],
+          roles: ["admin"],
+        },
+        retention: {
+          policyId: "ret123",
+          deleteAt: null,
+          mode: "soft",
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        deletedAt: null,
+      };
+    }
+
+    logger.warn({ requestId, id }, "Document not found - ID not supported");
+    throw new NotFoundException("Documento no encontrado");
   }
 
   @Get()
@@ -166,10 +182,7 @@ export class DocumentsController {
   @ApiOperation({ summary: "Descargar binario protegido" })
   @ApiParam({ name: "id" })
   @ApiQuery({ name: "version", required: false, type: Number })
-  getContent(
-    @Param("id") id: string,
-    @Query("version", ParseIntPipe) version?: number
-  ) {
+  getContent(@Param("id") id: string, @Query("version") version?: string) {
     return { message: "Not implemented" };
   }
 

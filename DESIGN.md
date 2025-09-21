@@ -20,25 +20,25 @@ audit: { documentId: 1, timestamp: -1 }
 
 #### Decisión: ACL Embebido vs Normalizado
 
-**Elegido**: ACL embebido en documento principal
-**Razón**: Los permisos se consultan en CADA operación de documento. Embebido = 1 query vs normalizado = 2+ queries. Para documentos con ACL < 50 usuarios, el overhead de duplicación es mínimo vs el beneficio de performance.
+**Elegido**: ACL en documento principal
+**Razón**: Los permisos se consultan en cada operación de documento. Embebido = 1 query vs normalizado = 2+ queries. Para documentos con ACL < 50 usuarios, el overhead de duplicación es mínimo vs el beneficio de performance.
 
 #### Decisión: Multi-tenant por Campo vs Base Separada
 
 **Elegido**: Campo `customerId` en cada documento
-**Razón**: Simplicidad deployment y backup. Una sola base MongoDB vs N bases por cliente. Filtering automático por tenant en middleware. Escalabilidad horizontal por sharding de `customerId`.
+**Razón**: Simplicidad. Una sola base MongoDB vs bases por cliente. Filtering automático por tenant en middleware. Escalabilidad horizontal por sharding de `customerId`.
 
 #### Decisión: Audit Logs Separados vs Embedded
 
 **Elegido**: Colección `audit-logs` independiente
-**Razón**: Los logs crecen indefinidamente y tienen diferentes patterns de acceso (write-heavy vs document read-heavy). TTL independiente y posibilidad de archivar logs sin afectar documentos.
+**Razón**: Los logs crecen indefinidamente y tienen diferentes patterns de acceso (write-heavy vs document read-heavy).Posibilidad de archivar logs sin afectar documentos.
 
 #### Decisión: Soft Delete Flag vs Status Enum
 
 **Elegido**: Campo `deletedAt` timestamp + status campo
-**Razón**: `deletedAt` permite queries temporales ("eliminados hace > 30 días") para cleanup automático. Más expresivo que boolean y mantiene histórico de cuándo se eliminó.
+**Razón**: `deletedAt` permite queries temporales ("eliminados hace > 30 días") para cleanup automático. Más expresivo que boolean y mantiene histórico de cuándo se eliminó, se puede aplicar deleteAt = 0 para que vuelva a ser visible.
 
-## 2. API Endpoints (9 obligatorios)
+## 2. API Endpoints
 
 | Método | Endpoint                  | Descripción                      |
 | ------ | ------------------------- | -------------------------------- |
@@ -81,7 +81,7 @@ Tokens esperados con `userId`, `roles`, `tenant`, `permissions`. Validación aut
 ### SOFT vs HARD Delete
 
 **SOFT**: Marca eliminado + cuarentena S3 + recuperable 30 días
-**HARD**: Eliminación física total + notificación stakeholders
+**HARD**: Eliminación total
 
 ### Auditoría Completa
 
@@ -99,32 +99,24 @@ Registro automático de TODA operación: usuario, IP, timestamp, cambios especí
 6. Auditar acceso completo
 7. Stream respuesta con headers aplicados
 
-## 6. Roadmap Implementación (4 semanas)
+## 6. Roadmap Implementación
 
-### Sprint 1: Core MVP (Semanas 1-2)
+## 🏁 Sprint 1 Revisado (esqueleto + 1 módulo real)
 
-- MongoDB real + schemas con índices optimizados
-- Storage S3 + URLs firmadas funcionales
-- JWT auth + middleware multi-tenant
-- ACL evaluation + 9 endpoints base
-- Tests 80% cobertura + Swagger docs
+- Infraestructura NestJS, ConfigModule, Swagger
+- Esquemas Mongoose y DTOs
+- Seguridad básica JWT + roles stub
+- **Implementación real de 1 caso de uso:**
+  - `POST /documents` con upload real a S3 o almacenamiento local
+  - `GET /documents/:id` devolviendo datos desde Mongo
+- El resto de endpoints definidos pero stub (retornan mock o 501 Not Implemented)
+- `README.md` y `DESIGN.md` completos
 
-### Sprint 2: Enterprise Features (Semanas 3-4)
+## 🚀 Sprint 2 Revisado (lógica completa)
 
-- Job retención automática (cron diario 2AM)
-- Métricas uso + health checks + alertas
-- Motor búsqueda avanzada (metadata + full-text)
-- Panel admin + notificaciones + optimizaciones
-
-### Entregables
-
-**Post-Sprint 1**: API completamente funcional con seguridad, persistencia y compliance básico
-**Post-Sprint 2**: Sistema empresarial con automatización, observabilidad y herramientas gestión
-
-### Decisiones de Diseño Clave
-
-1. **ACL embebido**: Performance > normalización para casos de uso típicos
-2. **Multi-tenant por campo**: Simplicidad deployment vs schemas separados
-3. **Audit-first**: Compliance desde día 1, no retrofitting
-4. **Soft delete default**: Recuperabilidad > storage optimization
-5. **URL firmadas**: Seguridad > simplicidad de URLs públicas
+- Completar ACL real en todos los endpoints
+- Implementar versiones (`POST /documents/:id/versions`)
+- Visualización segura (`GET /documents/:id/content?version` con headers anti-cache y content-disposition)
+- Retención (`deleteAt`, soft/hard delete) + proceso cron/queue
+- Auditoría completa (`auditLogs` en cada acción)
+- Tests unitarios de ACL y retención
